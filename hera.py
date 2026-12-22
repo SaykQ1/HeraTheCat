@@ -6,12 +6,33 @@ from PySide6.QtGui import QIcon,QPixmap,QRegion,QBitmap,QPainter,QColor,QCursor
 from PySide6.QtWidgets import QApplication,QLabel,QMenu
 from pixel import sprite,INK
 
+if sys.platform=='win32':
+    import ctypes
+    from ctypes import wintypes
+    user32=ctypes.WinDLL('user32')
+    user32.GetForegroundWindow.restype=wintypes.HWND
+    user32.GetShellWindow.restype=wintypes.HWND
+    user32.GetClassNameW.argtypes=(wintypes.HWND,wintypes.LPWSTR,ctypes.c_int)
+
+def desktop_active():
+    if sys.platform!='win32':
+        return True
+    hwnd=user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    if hwnd==user32.GetShellWindow():
+        return True
+    name=ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(hwnd,name,len(name))
+    return name.value in ('Progman','WorkerW')
+
 def clamp(x,lo,hi):
     return min(hi,max(lo,x))
 
 class Overlay(QLabel):
     def __init__(self,passive=False):
-        flags=Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Tool|Qt.WindowDoesNotAcceptFocus
+        flags=Qt.FramelessWindowHint|Qt.Tool|Qt.WindowDoesNotAcceptFocus
+        if sys.platform!='win32':flags|=Qt.WindowStaysOnTopHint
         if passive: flags|=Qt.WindowTransparentForInput
         super().__init__(None,flags)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -45,7 +66,26 @@ class Hera(Overlay):
         self.timer.timeout.connect(self.update_pet)
         self.enter('sit',2)
         self.paint()
-        self.timer.start()
+        self.watch=QTimer(self,interval=100)
+        self.watch.timeout.connect(self.sync_desktop)
+
+    def sync_desktop(self):
+        if not desktop_active():
+            self.timer.stop()
+            if self.pressed is not None:
+                self.pressed=None
+                self.setCursor(Qt.OpenHandCursor)
+                self.y=self.floor()
+                self.enter('sit')
+            self.ball.hide()
+            self.hide()
+            return
+        if not self.isVisible() or self.isMinimized():
+            self.showNormal()
+            self.raise_()
+        if not self.timer.isActive():
+            self.last=time.monotonic()
+            self.timer.start()
 
     def floor(self):
         return self.area.bottom()+1-2*self.k
@@ -213,6 +253,7 @@ class Hera(Overlay):
         self.enter('air')
 
     def menu(self,pos):
+        self.watch.stop()
         self.timer.stop()
         m=QMenu(self)
         actions={}
@@ -249,13 +290,16 @@ class Hera(Overlay):
             self.paint()
         m.deleteLater()
         self.last=time.monotonic()
-        self.timer.start()
+        self.sync_desktop()
+        if sys.platform=='win32':self.watch.start()
 
 if __name__=='__main__':
     app=QApplication(sys.argv)
+    if sys.platform=='win32':app.setQuitOnLastWindowClosed(False)
     pet=Hera()
     app.setWindowIcon(pet.windowIcon())
-    pet.show()
+    pet.sync_desktop()
+    if sys.platform=='win32':pet.watch.start()
     if '--test' in sys.argv:
         pet.enter('chase',2)
         QTimer.singleShot(2300,app.quit)

@@ -4,6 +4,8 @@
 
 Gümüş sırtlı, beyaz patili piksel masaüstü kedisi. Windows ve macOS için PySide6 ile hazırlandı.
 
+Windows'ta Hera yalnızca masaüstü etkinken görünür. Uygulamaya geçince Hera ve yumak gizlenir, oyun duraklar. Masaüstünün boş bir yerine tıkladığında oyun devam eder.
+
 - Bir kez tıkla ve Hera'yı sev.
 - Sol tuşu basılı tutarak ensesinden kaldır. Sakin bırakırsan aşağı iner, hızlı sürükleyip bırakırsan hızına göre sekerek dört pati üzerine düşer.
 - Sağ tık menüsünde Mama ver ile karnını doyur. Yumakla oyna ile dört vuruşluk kovalamacayı başlat. İmleci yakala ile 20 saniye boyunca fareyi takip eder ve zıplar.

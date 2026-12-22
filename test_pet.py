@@ -44,4 +44,20 @@ h.enter('follow',2)
 frames(65)
 assert h.state=='love'
 print('click, drag, throw, landing, edge, meal, yarn and follow passed')
+import hera
+hera.desktop_active=lambda:False
+h.enter('chase',10)
+h.draw_ball()
+h.sync_desktop()
+assert not h.isVisible() and not h.ball.isVisible() and not h.timer.isActive()
+hera.desktop_active=lambda:True
+h.sync_desktop()
+h.update_pet()
+assert h.isVisible() and h.ball.isVisible() and h.timer.isActive()
+h.pressed=QPoint(50,50)
+h.hold(h.pressed)
+hera.desktop_active=lambda:False
+h.sync_desktop()
+assert h.pressed is None and h.state=='sit' and not h.isVisible()
+print('desktop visibility, toy pause/resume and drag cancellation passed')
 
