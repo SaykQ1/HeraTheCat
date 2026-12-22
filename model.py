@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent
 b.ops.wm.read_factory_settings(use_empty=True)
 s=b.context.scene
 s.render.engine='CYCLES'
-s.cycles.samples=16
+s.cycles.samples=10
 s.cycles.use_denoising=True
 s.cycles.max_bounces=2
 s.render.film_transparent=True
@@ -181,18 +181,33 @@ def fuse(parts,name,parent):
     coat.inputs['Emission Color'].default_value=color
     coat.inputs['Emission Strength'].default_value=.62
     o.data.materials.append(fur)
+    strand=fur.node_tree.nodes.new('ShaderNodeHairInfo')
+    ramp=fur.node_tree.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color=(.71,.68,.65,1)
+    ramp.color_ramp.elements[1].color=(.23,.225,.22,1) if name!='Tail' else (.09,.09,.09,1)
+    fur.node_tree.links.new(strand.outputs['Intercept'],ramp.inputs[0])
+    for socket in ['Base Color','Emission Color']:
+        fur.node_tree.links.new(ramp.outputs[0],coat.inputs[socket])
     ps.material=2
-    ps.count=13000 if name!='Tail' else 2400
-    ps.hair_length=.052 if parent else .071
+    ps.count=22000 if name!='Tail' else 5100
+    ps.hair_length=.084 if parent else .136
     ps.hair_step=2
     ps.child_type='INTERPOLATED'
-    ps.rendered_child_count=6
+    ps.rendered_child_count=9
     ps.child_percent=2
-    ps.roughness_1=.012
+    ps.roughness_1=.016
+    ps.clump_factor=.18
+    ps.length_random=.32
     ps.root_radius=.36
     ps.tip_radius=.04
-    ps.radius_scale=.003
+    ps.radius_scale=.004
     ps.display_percentage=25
+    if parent:
+        mask=o.vertex_groups.new(name='Short facial hair')
+        for v in o.data.vertices:
+            p=o.matrix_world @ v.co
+            mask.add([v.index],min(1,max(.08,(p.y+1.78)*2.5)),'REPLACE')
+        o.particle_systems[-1].vertex_group_length=mask.name
 for names,label,parent in [(('Torso','Haunch','Foreleg','Mitten','Toe','Belly','Hock','Bib'),'Body',None),(('Cranium','Chin','Muzzle'),'Face',head),(('Tail',),'Tail',None)]:
     fuse([o for o in s.objects if o.name.startswith(names)],label,parent)
 for f in range(1,14):
@@ -219,6 +234,8 @@ for f in range(1,49):
     s.camera.rotation_euler.z=angle
     s.render.filepath=str(root/'frames'/f'{f:04}.png')
     b.ops.render.render(write_still=True)
+
+
 
 
 

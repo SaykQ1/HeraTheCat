@@ -18,7 +18,9 @@ python -m PyInstaller --windowed --name HeraTheCat --add-data "frames:frames" he
 
 ## Model
 
-HeraTheCat.blend dosyasını Blender 4.5'te aç. Kamera görünümü için sayısal tuş takımından 0, dokular ve tüyler için Rendered görünümünü seç. Baş hareketi 1–13. karelerdedir. Modeli ve uygulama karelerini yeniden üretmek için Python 3.11 ortamında bpy==4.5.3 ve numpy<2 kurup `python model.py` çalıştır. Bu işlem blend dosyasını ve kareleri yeniden oluşturur.
+HeraTheCat.blend dosyasını Blender 4.5'te aç. Kamera görünümü için sayısal tuş takımından 0, dokular ve tüyler için Rendered görünümünü seç. Baş hareketi 1–13. karelerdedir. Modeli ve uygulama karelerini yeniden üretmek için Python 3.11 ortamında bpy==4.5.3 ve numpy<2 kurup `python model.py` çalıştır. Ardından python walk.py ile HeraWalk.blend ve yürüyüş karelerini oluştur. Bu işlemler mevcut model ve karelerin üzerine yazar.
 
-Model dört fotoğrafa dayalı bir yorumdur. Ön yüz için fotoğraflardan üretilen hera.png dokusu, yan ve arka yüzeylerde prosedürel renkler kullanıldı. Gözler ve bıyıklar ayrı geometrilerdir. Doku sayfasındaki diğer pozlar uygulamada kullanılmaz. Uygulama Cycles ile önceden hesaplanan 48 şeffaf kareyi kullanır.
+Model dört fotoğrafa dayalı bir yorumdur. Ön yüz için fotoğraflardan üretilen hera.png dokusu, yan ve arka yüzeylerde prosedürel renkler kullanıldı. Gözler ve bıyıklar ayrı geometrilerdir. Doku sayfasındaki diğer pozlar uygulamada kullanılmaz. Uygulama Cycles ile önceden hesaplanan 48 oturma ve 24 yürüyüş karesini kullanır.
 
+
+HeraWalk.blend içinde 1–24. kareleri oynat. Döngü saniyede 24 kare hızında yerinde yürür. Uygulama adım uzunluğuna göre masaüstü konumunu değiştirir. Sağ tık menüsünden yürüyüşü durdurabilir, 38, 56 veya 85 piksel yükseklik seçebilirsin.
