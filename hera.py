@@ -1,4 +1,4 @@
-import random, sys, time
+import os, random, sys, time
 from math import sin, pi
 from collections import deque
 from PySide6.QtCore import Qt, QTimer, QSettings, QPoint
@@ -13,18 +13,45 @@ if sys.platform=='win32':
     user32.GetForegroundWindow.restype=wintypes.HWND
     user32.GetShellWindow.restype=wintypes.HWND
     user32.GetClassNameW.argtypes=(wintypes.HWND,wintypes.LPWSTR,ctypes.c_int)
+    user32.GetWindowThreadProcessId.argtypes=(wintypes.HWND,ctypes.POINTER(wintypes.DWORD))
+    user32.WindowFromPoint.argtypes=(wintypes.POINT,)
+    user32.WindowFromPoint.restype=wintypes.HWND
+    user32.GetAncestor.argtypes=(wintypes.HWND,wintypes.UINT)
+    user32.GetAncestor.restype=wintypes.HWND
+    user32.IsIconic.argtypes=(wintypes.HWND,)
+
+def window_kind(hwnd):
+    if not hwnd:
+        return 'transition'
+    pid=wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+    if pid.value==os.getpid():
+        return 'pet'
+    if hwnd==user32.GetShellWindow():
+        return 'desktop'
+    name=ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(hwnd,name,len(name))
+    if name.value in ('Progman','WorkerW','SHELLDLL_DefView'):
+        return 'desktop'
+    if name.value in ('Shell_TrayWnd','Shell_SecondaryTrayWnd'):
+        return 'taskbar'
+    return 'app'
 
 def desktop_active():
     if sys.platform!='win32':
         return True
-    hwnd=user32.GetForegroundWindow()
-    if not hwnd:
-        return False
-    if hwnd==user32.GetShellWindow():
+    foreground=user32.GetForegroundWindow()
+    kind=window_kind(foreground)
+    if foreground and user32.IsIconic(foreground):
+        kind='transition'
+    if kind in ('desktop','pet'):
         return True
-    name=ctypes.create_unicode_buffer(128)
-    user32.GetClassNameW(hwnd,name,len(name))
-    return name.value in ('Progman','WorkerW')
+    if kind in ('taskbar','transition'):
+        # Show Desktop may leave focus on the taskbar, or nowhere.
+        center=wintypes.POINT(user32.GetSystemMetrics(0)//2,user32.GetSystemMetrics(1)//2)
+        root=user32.GetAncestor(user32.WindowFromPoint(center),2)
+        return window_kind(root) in ('desktop','pet')
+    return False
 
 def clamp(x,lo,hi):
     return min(hi,max(lo,x))
@@ -38,6 +65,12 @@ class Overlay(QLabel):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle('HeraTheCat')
+    def nativeEvent(self,event_type,message):
+        if sys.platform=='win32' and bytes(event_type)==b'windows_generic_MSG':
+            msg=wintypes.MSG.from_address(int(message))
+            if msg.message==0x0021:  # WM_MOUSEACTIVATE: deliver click without taking focus
+                return True,3  # MA_NOACTIVATE
+        return super().nativeEvent(event_type,message)
     def display(self,pic,k):
         img=pic.scaledToWidth(pic.width()*k,Qt.FastTransformation)
         self.setFixedSize(img.size())
@@ -68,9 +101,15 @@ class Hera(Overlay):
         self.paint()
         self.watch=QTimer(self,interval=100)
         self.watch.timeout.connect(self.sync_desktop)
+        self.inactive_since=None
 
     def sync_desktop(self):
         if not desktop_active():
+            if self.isVisible() and self.inactive_since is None:
+                self.inactive_since=time.monotonic()
+                return
+            if self.inactive_since is not None and time.monotonic()-self.inactive_since<.085:
+                return
             self.timer.stop()
             if self.pressed is not None:
                 self.pressed=None
@@ -80,6 +119,7 @@ class Hera(Overlay):
             self.ball.hide()
             self.hide()
             return
+        self.inactive_since=None
         if not self.isVisible() or self.isMinimized():
             self.showNormal()
             self.raise_()
